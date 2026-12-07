@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/shirou/gopsutil/v3/process"
 )
 
 func TestPrepareCoreRefusesForeignPID(t *testing.T) {
@@ -145,5 +147,54 @@ func TestPrepareCoreStopsVerifiedLegacyProcess(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(base, corePIDPath)); !os.IsNotExist(err) {
 		t.Fatal("legacy PID record remains")
+	}
+}
+
+// An exited child can keep its PID until Wait runs. That must not block
+// verified cleanup just because signal 0 still reports an existing process.
+func TestIdentityRecognizesUnreapedExitedChild(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "android" {
+		t.Skip("requires Linux process states")
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCoreGuardHelper$")
+	cmd.Env = append(os.Environ(), "WEBUI_GUARD_TEST_ROLE=core")
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	if _, err := stdout.Read(make([]byte, 128)); err != nil {
+		t.Fatal(err)
+	}
+	identity, err := IdentifyProcess(cmd.Process.Pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := SendExitSignal(cmd.Process); err != nil {
+		t.Fatal(err)
+	}
+	proc, err := process.NewProcess(int32(identity.PID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		states, err := proc.Status()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(states) > 0 && (states[0] == "Z" || states[0] == "zombie") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("child never reached the unreaped state: %v", states)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if alive, err := identityAlive(identity); alive || err != nil {
+		t.Fatalf("unreaped exited child: alive=%v err=%v", alive, err)
 	}
 }
