@@ -197,8 +197,8 @@ subscribesStore.subscribes.forEach(async ({ id, name, proxies }) => {
 
   <div v-draggable="[model, DraggableOptions]">
     <Card v-for="(outbound, index) in model" :key="outbound.id" class="mb-2">
-      <div class="flex items-center py-2">
-        <div class="font-bold flex items-center" style="min-width: 90px">
+      <div class="outbound-row flex items-center py-2">
+        <div class="outbound-name font-bold flex items-center" style="min-width: 90px">
           <img v-if="outbound.icon" :src="outbound.icon" class="w-18 h-18 mr-4" />
           <span
             v-if="hasLost(outbound)"
@@ -216,7 +216,7 @@ subscribesStore.subscribes.forEach(async ({ id, name, proxies }) => {
           >
             [ ! ]
           </span>
-          {{ outbound.tag }}
+          <span>{{ outbound.tag }}</span>
         </div>
         <Button type="link" size="small" @click="handleSortGroup(index)">
           (
@@ -225,12 +225,12 @@ subscribesStore.subscribes.forEach(async ({ id, name, proxies }) => {
           {{ t('kernel.outbounds.refsSubscription') }}:{{ clacSubscriptionsCount(outbound) }}
           )
         </Button>
-        <div class="ml-auto">
+        <div class="outbound-actions ml-auto">
           <Button v-if="hasLost(outbound)" type="text" @click="handleClearGroup(outbound)">
             {{ t('common.clear') }}
           </Button>
-          <Button icon="edit" type="text" size="small" @click="handleEditGroup(index)" />
-          <Button icon="delete" type="text" size="small" @click="handleDeleteGroup(index)" />
+          <Button icon="edit" :aria-label="t('common.edit')" type="text" size="small" @click="handleEditGroup(index)" />
+          <Button icon="delete" :aria-label="t('common.delete')" type="text" size="small" @click="handleDeleteGroup(index)" />
         </div>
       </div>
     </Card>
@@ -370,5 +370,11 @@ subscribesStore.subscribes.forEach(async ({ id, name, proxies }) => {
 }
 .rotate-z {
   transform: rotateZ(90deg);
+}
+@media (max-width: 640px) {
+  .outbound-row { flex-wrap: wrap; gap: 4px; }
+  .outbound-name { flex-basis: 100%; overflow-wrap: anywhere; }
+  .outbound-actions { flex: none; }
+  .outbound-actions :deep(.gui-button) { min-width: 44px; min-height: 44px; }
 }
 </style>

@@ -60,10 +60,24 @@ const currentComponent = computed(() => {
       <slot name="extra"></slot>
     </div>
 
-    <div class="flex flex-col overflow-y-auto" :style="{ width: isTop ? 'auto' : contentWidth }">
+    <div class="gui-tabs-content flex flex-col overflow-y-auto" :style="{ width: isTop ? 'auto' : contentWidth }">
       <KeepAlive>
         <component :is="currentComponent" />
       </KeepAlive>
     </div>
   </div>
 </template>
+
+<style scoped>
+@media (max-width: 640px) {
+  .gui-tabs { flex-direction: column; min-height: 0; min-width: 0; }
+  .gui-tabs-tab {
+    flex: none;
+    flex-flow: row wrap;
+    width: 100% !important;
+    margin-bottom: 8px;
+  }
+  .gui-tabs-tab :deep(.gui-button) { min-height: 44px; padding-inline: 8px; }
+  .gui-tabs-content { width: 100% !important; min-height: 0; }
+}
+</style>
