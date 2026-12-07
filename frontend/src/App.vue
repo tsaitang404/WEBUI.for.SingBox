@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { apiCall } from '@/bridge/http'
 
 import { loadAuthToken, initWebSocket } from '@/bridge'
 import {
@@ -15,6 +17,7 @@ import LoginView from '@/views/LoginView.vue'
 import * as Stores from '@/stores'
 import { sleep, message } from '@/utils'
 
+const router = useRouter()
 const appInitialized = ref(false)
 
 const loading = ref(true)
@@ -71,6 +74,15 @@ const initApp = async () => {
       syncConfigStores(),
     ])
 
+    if (appStore.platformOS === 'android') {
+      appStore.hotspotManaged = await apiCall<{ flag: boolean }>('/hotspot/state')
+        .then(result => result.flag).catch(() => false)
+      if (appStore.hotspotManaged) {
+        const active = router.currentRoute.value.name
+        if (active !== 'Hotspot' && active !== 'Settings') await router.replace('/hotspot')
+      }
+    }
+
     const startTime = performance.now()
     percent.value = 40
 
@@ -83,7 +95,7 @@ const initApp = async () => {
   } finally {
     appInitialized.value = true
     loading.value = false
-    kernelApiStore.initCoreState()
+    if (!appStore.hotspotManaged) kernelApiStore.initCoreState()
   }
 }
 
@@ -157,7 +169,7 @@ if (!appSettings.sessionInfo.requireLogin) {
       <CommandView v-if="!loading" />
 
       <div
-        v-if="kernelApiStore.needRestart || kernelApiStore.restarting"
+        v-if="!appStore.hotspotManaged && (kernelApiStore.needRestart || kernelApiStore.restarting)"
         class="restart-core fixed right-32 bottom-32"
       >
         <Button
