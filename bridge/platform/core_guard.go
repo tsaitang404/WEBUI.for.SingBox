@@ -184,11 +184,24 @@ func RunCoreGuard(input io.ReadCloser, output io.WriteCloser) error {
 			identityErr = writeCoreOwner(request.BaseDir, owner)
 		}
 		if identityErr != nil {
+			if stage == "check" && owner.Core.PID == 0 {
+				// A check can finish before its identity is readable. Reap it
+				// and keep its real result, but only if we can confirm exit.
+				if confirmCoreExitAfterIdentityError(cmd.Process, identityErr) {
+					waitErr := cmd.Wait()
+					writer.flush()
+					if waitErr == nil {
+						continue
+					}
+					emitter.send(coreGuardEvent{Type: "error", Error: "invalid core config: " + waitErr.Error()})
+					return waitErr
+				}
+			}
 			_ = cmd.Process.Kill()
 			waitErr := cmd.Wait()
 			writer.flush()
-			// A successful check can exit before its identity is queried. It is
-			// already reaped and needs no ownership record in that case.
+			// If it exited successfully before the kill took effect, the
+			// now-reaped check still needs no ownership record.
 			if stage == "check" && waitErr == nil && owner.Core.PID == 0 {
 				continue
 			}

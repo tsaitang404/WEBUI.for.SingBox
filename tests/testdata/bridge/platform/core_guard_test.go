@@ -199,7 +199,7 @@ func TestGuardRejectsFailedCheckWithoutStartingCore(t *testing.T) {
 		Guard: true, CheckArgs: []string{"-test.run=^TestCoreGuardHelper$", "--", "check"},
 		Env: map[string]string{"WEBUI_GUARD_TEST_ROLE": "core", "WEBUI_GUARD_TEST_BAD_CHECK": "1"},
 	})
-	if result.Flag || !strings.Contains(result.Data, "invalid core config") {
+	if result.Flag || !strings.Contains(result.Data, "invalid core config: exit status 7") {
 		t.Fatalf("result=%+v", result)
 	}
 }

@@ -59,27 +59,13 @@ func identityAlive(identity ProcessIdentity) (bool, error) {
 		return false, err
 	}
 	defer p.Release()
-	alive, err := IsProcessAlive(p)
+	alive, err := coreProcessAlive(p)
 	if err != nil || !alive {
 		return alive, err
 	}
-	if proc, err := process.NewProcess(int32(identity.PID)); err == nil {
-		if states, err := proc.Status(); err == nil {
-			for _, state := range states {
-				if state == "Z" || state == "zombie" {
-					return false, nil
-				}
-			}
-		}
-	}
 	current, err := IdentifyProcess(identity.PID)
 	if err != nil {
-		// The process may exit between the liveness probe and /proc/handle
-		// identity reads. Only a confirmed disappearance makes this safe.
-		if errors.Is(err, process.ErrorProcessNotRunning) {
-			return false, nil
-		}
-		if stillAlive, checkErr := IsProcessAlive(p); checkErr == nil && !stillAlive {
+		if confirmCoreExitAfterIdentityError(p, err) {
 			return false, nil
 		}
 		return false, fmt.Errorf("verify process %d: %w", identity.PID, err)
@@ -88,6 +74,46 @@ func identityAlive(identity ProcessIdentity) (bool, error) {
 		return false, fmt.Errorf("process %d identity changed; refusing to signal it", identity.PID)
 	}
 	return true, nil
+}
+
+// A successful signal 0 is necessary but not sufficient: an unreaped child
+// still has a PID, although it can no longer use the binary or serve traffic.
+func coreProcessAlive(p *os.Process) (bool, error) {
+	alive, err := IsProcessAlive(p)
+	if err != nil || !alive {
+		return alive, err
+	}
+	proc, err := process.NewProcess(int32(p.Pid))
+	if err == nil {
+		if states, statusErr := proc.Status(); statusErr == nil {
+			for _, state := range states {
+				if state == "Z" || state == "zombie" {
+					return false, nil
+				}
+			}
+		}
+	}
+	// A missing or unreadable status alone does not confirm exit.
+	return true, nil
+}
+
+// Linux can clear /proc/PID/exe briefly before the process either becomes
+// a zombie or disappears. A missing executable alone is not proof of exit;
+// allow the kernel a bounded interval to report an unambiguous state.
+func confirmCoreExitAfterIdentityError(p *os.Process, identityErr error) bool {
+	if errors.Is(identityErr, process.ErrorProcessNotRunning) {
+		return true
+	}
+	for attempt := 0; ; attempt++ {
+		alive, err := coreProcessAlive(p)
+		if err == nil && !alive {
+			return true
+		}
+		if attempt == 5 || !errors.Is(identityErr, os.ErrNotExist) {
+			return false
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 func samePath(a, b string) bool {
