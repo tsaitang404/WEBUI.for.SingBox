@@ -231,7 +231,7 @@ const modalSlots = {
   title: () =>
     h(
       Dropdown,
-      {},
+      { trigger: ['click'], coordinate: 'viewport' },
       {
         default: () =>
           h(
@@ -241,7 +241,7 @@ const modalSlots = {
             },
             `${t(stepItems[currentStep.value]!.title)} （${currentStep.value + 1} / ${stepItems.length}）`,
           ),
-        overlay: () =>
+        overlay: ({ close }: { close: () => void }) =>
           h(
             'div',
             {
@@ -253,7 +253,7 @@ const modalSlots = {
                 {
                   type: currentStep.value === index ? 'link' : 'text',
                   disabled: !profile.value.name && currentStep.value !== index,
-                  onClick: () => (currentStep.value = index),
+                  onClick: () => { currentStep.value = index; close() },
                 },
                 () => t(step.title),
               ),
@@ -266,11 +266,13 @@ const modalSlots = {
     h(Button, {
       type: 'text',
       icon: 'file',
+      'aria-label': t('common.preview'),
       onClick: handlePreview,
     }),
     h(Button, {
       type: 'text',
       icon: 'add',
+      'aria-label': t('common.add'),
       style: {
         display: [Step.Inbounds, Step.Outbounds, Step.Route, Step.Dns].includes(currentStep.value)
           ? ''

@@ -116,24 +116,26 @@ const open = () => (show.value = true)
 const close = () => (show.value = false)
 const toggle = () => (show.value = !show.value)
 const hasTrigger = (t: TriggerType) => props.trigger.includes(t)
+const usesTouch = () => window.matchMedia('(hover: none), (pointer: coarse)').matches
+const opensOnClick = () => hasTrigger('click') || (hasTrigger('hover') && usesTouch())
 
 const debounceOpen = debounce(open, props.delay)
 
 const onMouseEnter = () => {
-  if (hasTrigger('hover')) {
+  if (hasTrigger('hover') && !usesTouch()) {
     debounceOpen()
   }
 }
 
 const onMouseLeave = () => {
-  if (hasTrigger('hover')) {
+  if (hasTrigger('hover') && !usesTouch()) {
     debounceOpen.cancel()
     close()
   }
 }
 
 const onClick = () => {
-  if (hasTrigger('click')) {
+  if (opensOnClick()) {
     show.value = !show.value
   }
 }
@@ -145,15 +147,11 @@ const onDomClick = (e: MouseEvent) => {
 }
 
 onMounted(() => {
-  if (hasTrigger('click')) {
-    document.addEventListener('click', onDomClick)
-  }
+  document.addEventListener('click', onDomClick)
 })
 
 onUnmounted(() => {
-  if (hasTrigger('click')) {
-    document.removeEventListener('click', onDomClick)
-  }
+  document.removeEventListener('click', onDomClick)
   window.removeEventListener('scroll', updatePosition, true)
   window.removeEventListener('resize', updatePosition)
 })
@@ -198,6 +196,7 @@ onUnmounted(() => {
 }
 
 .gui-dropdown-overlay {
+  max-width: calc(100vw - 16px);
   background: var(--dropdown-bg);
 }
 </style>

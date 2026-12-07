@@ -66,8 +66,8 @@ const handleKeydown = (e: KeyboardEvent) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100vh;
-  width: 100vw;
+  min-height: 100dvh;
+  width: 100%;
   background: var(--bg-color, #f5f5f5);
 }
 
@@ -143,5 +143,11 @@ const handleKeydown = (e: KeyboardEvent) => {
 
 .login-btn:not(:disabled):hover {
   opacity: 0.85;
+}
+
+@media (max-width: 640px) {
+  .login-container { padding: 16px; box-sizing: border-box; }
+  .login-card { width: 100%; min-width: 0; padding: 28px 20px; box-sizing: border-box; }
+  .login-input, .login-btn { min-height: 44px; font-size: 16px; }
 }
 </style>

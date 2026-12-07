@@ -253,7 +253,7 @@ defineExpose({ modalSlots })
       :loading="reloading"
       @reload="loadLatest"
     />
-    <div class="flex items-center">
+    <div class="proxy-filter flex items-center">
       <span class="mr-8">
         {{ t('subscribes.proxies.type') }}
         :
@@ -284,6 +284,15 @@ defineExpose({ modalSlots })
         v-menu="menus.map((v) => ({ ...v, handler: () => v.handler?.(proxy) }))"
         :title="proxy.tag"
       >
+        <template #extra>
+          <Button
+            class="proxy-edit-touch"
+            type="text"
+            icon="edit"
+            :aria-label="t('common.edit')"
+            @click="menus.find((item) => item.label === 'common.edit')?.handler(proxy)"
+          />
+        </template>
         <div class="text-12">
           {{ proxy.type }}
         </div>
@@ -304,3 +313,13 @@ defineExpose({ modalSlots })
     <CodeViewer v-model="details" lang="json" :editable="isEdit" />
   </Modal>
 </template>
+
+<style scoped>
+.proxy-edit-touch { display: none; }
+@media (max-width: 640px) {
+  .proxy-filter { flex-wrap: wrap; gap: 6px; }
+  .proxy-filter :deep(.gui-input) { order: 1; flex: 1 0 100%; min-width: 0; margin: 0; }
+  .proxy-filter :deep(.gui-button), .proxy-filter :deep(.gui-select) { min-height: 44px; }
+  .proxy-edit-touch { display: inline-flex; min-width: 44px; min-height: 44px; }
+}
+</style>

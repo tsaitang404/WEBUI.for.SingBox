@@ -98,7 +98,7 @@ watch(showController, (v) => {
       </template>
 
       <template v-else>
-        <div class="flex gap-8 mb-32">
+        <div class="quick-profiles flex gap-8 mb-32">
           <Card
             v-for="p in profilesStore.profiles.slice(0, profilesStore.profiles.length > 4 ? 3 : 4)"
             :key="p.id"
@@ -183,3 +183,16 @@ watch(showController, (v) => {
 
   <Modal />
 </template>
+
+<style scoped>
+@media (max-width: 640px) {
+  .quick-profiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    margin-bottom: 16px;
+  }
+  .quick-profiles :deep(.w-128) { width: 100%; padding-block: 10px; overflow-wrap: anywhere; }
+  .quick-profiles :deep(.gui-dropdown) { display: block; }
+}
+</style>
