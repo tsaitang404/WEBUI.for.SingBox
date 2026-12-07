@@ -17,6 +17,7 @@ const routes: RouteRecordRaw[] = [
       icon: 'overview',
     },
   },
+  { path: '/hotspot', redirect: '/profiles' },
   {
     path: '/profiles',
     name: 'Profiles',

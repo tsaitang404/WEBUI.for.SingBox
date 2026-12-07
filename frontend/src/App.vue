@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { apiCall } from '@/bridge/http'
 
 import { loadAuthToken, initWebSocket } from '@/bridge'
 import {
@@ -71,6 +72,8 @@ const initApp = async () => {
       syncConfigStores(),
     ])
 
+    appStore.hotspotManaged = (await apiCall<{ flag: boolean }>('/hotspot/mode')).flag
+
     const startTime = performance.now()
     percent.value = 40
 
@@ -83,7 +86,7 @@ const initApp = async () => {
   } finally {
     appInitialized.value = true
     loading.value = false
-    kernelApiStore.initCoreState()
+    if (!appStore.hotspotManaged) kernelApiStore.initCoreState()
   }
 }
 
@@ -157,7 +160,7 @@ if (!appSettings.sessionInfo.requireLogin) {
       <CommandView v-if="!loading" />
 
       <div
-        v-if="kernelApiStore.needRestart || kernelApiStore.restarting"
+        v-if="!appStore.hotspotManaged && (kernelApiStore.needRestart || kernelApiStore.restarting)"
         class="restart-core fixed right-32 bottom-32"
       >
         <Button

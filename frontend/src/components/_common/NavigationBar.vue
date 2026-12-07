@@ -4,11 +4,12 @@ import { useI18n } from 'vue-i18n'
 import routes from '@/router/routes'
 
 const { t } = useI18n()
+const tabs = routes.filter(r => r.meta?.name)
 </script>
 
 <template>
   <nav class="primary-nav flex items-center justify-center">
-    <div v-for="r in routes" :key="r.path">
+    <div v-for="r in tabs" :key="r.path">
       <RouterLink v-slot="{ navigate, href, isActive }" :to="r.path" custom>
         <a class="nav-link" :href="href" :aria-current="isActive ? 'page' : undefined" @click="navigate">
           <Button :type="isActive ? 'link' : 'text'" :icon="r.meta && r.meta.icon">
@@ -31,6 +32,7 @@ const { t } = useI18n()
     padding-bottom: 6px;
     border-bottom: 1px solid var(--border-color, #8884);
   }
+  .primary-nav:not(:has(> :nth-child(3))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nav-link :deep(.gui-button) {
     width: 100%;
     min-height: 44px;

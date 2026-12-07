@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { useI18n, I18nT } from 'vue-i18n'
 
 import { ClipboardSetText } from '@/bridge'
@@ -6,6 +7,7 @@ import { DraggableOptions, ViewOptions } from '@/constant/app'
 import { View } from '@/enums/app'
 import {
   useProfilesStore,
+  useAppStore,
   useAppSettingsStore,
   useAppConfigStore,
   useKernelApiStore,
@@ -30,6 +32,9 @@ import type { Menu } from '@/types/app'
 import type { SortableEvent } from 'vue-draggable-plus'
 
 import ProfileForm from './components/ProfileForm.vue'
+import { liveConfig, type LiveConfig } from '@/utils/liveConfig'
+import ProxiesView from '@/views/SubscribesView/components/ProxiesView.vue'
+import LiveRouteForm from './components/LiveRouteForm.vue'
 import QRSShareDialog from './components/QRSShareDialog.vue'
 
 const { t } = useI18n()
@@ -39,6 +44,32 @@ const subscribesStore = useSubscribesStore()
 const appSettingsStore = useAppSettingsStore()
 const appConfigStore = useAppConfigStore()
 const kernelApiStore = useKernelApiStore()
+const app = useAppStore()
+const active = ref<LiveConfig>()
+const unavailable = ref(false)
+const refreshActive = async () => {
+  try {
+    active.value = await liveConfig()
+    unavailable.value = false
+  } catch {
+    active.value = undefined
+    unavailable.value = true
+  }
+}
+const editActive = (which: 'nodes' | 'rules') => {
+  const name = t('liveConfig.name')
+  modalApi.setProps({ title: name, height: '90', width: '90' })
+  if (which === 'nodes') {
+    modalApi.setContent(ProxiesView, {
+      sub: { id: 'active', name, proxies: [] },
+      live: true,
+      onSaved: refreshActive,
+    }).open()
+  } else {
+    modalApi.setContent(LiveRouteForm, { onSaved: refreshActive }).open()
+  }
+}
+watch(() => app.hotspotManaged, (enabled) => { if (enabled) void refreshActive() }, { immediate: true })
 
 const handleMutationError = async (error: unknown) => {
   if (isResourceConflict(error) || isResourceNotFound(error)) {
@@ -255,6 +286,26 @@ const onSortUpdate = (event: SortableEvent) => {
 </script>
 
 <template>
+  <template v-if="app.hotspotManaged">
+    <Card v-if="active" :title="t('liveConfig.name')" selected>
+      <div>{{ t('liveConfig.outlet') }}: {{ active.current || '—' }}</div>
+      <div v-if="active.fallback?.length">{{ active.fallback.join(' → ') }}</div>
+      <div>{{ t('profile.step.outbounds') }}: {{ active.nodes.length }}</div>
+      <div>{{ t('kernel.route.tab.rules') }}: {{ active.rules.length }}</div>
+      <template #extra>
+        <Button type="text" @click="editActive('nodes')">{{ t('subscribes.editProxies') }}</Button>
+        <Button type="text" @click="editActive('rules')">{{ t('kernel.route.tab.rules') }}</Button>
+        <Button type="text" @click="refreshActive">{{ t('common.refresh') }}</Button>
+      </template>
+    </Card>
+    <Empty v-else-if="unavailable">
+      <template #description>
+        {{ t('liveConfig.unavailable') }}
+        <Button type="text" @click="refreshActive">{{ t('common.refresh') }}</Button>
+      </template>
+    </Empty>
+  </template>
+  <template v-else>
   <div v-if="profilesStore.profiles.length === 0" class="grid-list-empty">
     <Empty>
       <template #description>
@@ -362,5 +413,6 @@ const onSortUpdate = (event: SortableEvent) => {
     </Card>
   </div>
 
+  </template>
   <Modal />
 </template>

@@ -29,7 +29,7 @@ const appStore = useAppStore()
 <template>
   <Tabs
     v-model:active-key="activeKey"
-    :items="settings"
+    :items="appStore.hotspotManaged ? settings.slice(0, 1) : settings"
     tab-width="15%"
     content-width="85%"
     class="h-full"

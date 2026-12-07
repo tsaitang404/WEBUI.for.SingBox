@@ -14,6 +14,7 @@ export const useAppStore = defineStore('app', () => {
   const isAppReloading = ref(false)
   const appRestartProbeInterval = 1_000
   const platformOS = ref('')
+  const hotspotManaged = ref(false)
 
   const setupPlatform = async () => {
     platformOS.value = await GetPlatform()
@@ -162,6 +163,7 @@ export const useAppStore = defineStore('app', () => {
   return {
     isAppReloading,
     platformOS,
+    hotspotManaged,
     setupPlatform,
     menuShow,
     menuPosition,

@@ -191,6 +191,10 @@ func (s *Server) serveRoot(w http.ResponseWriter, r *http.Request, frontendHandl
 				return
 			}
 		}
+		if hotspotOwnsLauncher(r.URL.Path) {
+			http.Error(w, "Hotspot core is managed by the Android hotspot supervisor", http.StatusConflict)
+			return
+		}
 		handler.ServeHTTP(w, r)
 		return
 	}
@@ -247,6 +251,9 @@ func (s *Server) buildProtectedMux() *http.ServeMux {
 	})
 
 	mux.HandleFunc("/api/kernel/", s.handleKernelProxy)
+	mux.HandleFunc("/api/hotspot/mode", s.hotspotRoute)
+	mux.HandleFunc("/api/hotspot/state", s.hotspotRoute)
+	mux.HandleFunc("/api/hotspot/save", s.hotspotRoute)
 	s.registerAppRoutes(mux)
 	s.registerRPCRoutes(mux)
 	registerAPIRoutes(mux, s.options.Auth)

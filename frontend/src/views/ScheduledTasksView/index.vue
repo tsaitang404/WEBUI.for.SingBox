@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAppStore } from '@/stores'
 import { useI18n, I18nT } from 'vue-i18n'
 
 import { DraggableOptions, ViewOptions } from '@/constant/app'
@@ -57,6 +58,7 @@ const menuList: Menu[] = [
 ]
 
 const { t } = useI18n()
+const app = useAppStore()
 const [Modal, modalApi] = useModal({})
 const scheduledTasksStore = useScheduledTasksStore()
 const appSettingsStore = useAppSettingsStore()
@@ -178,6 +180,10 @@ const onSortUpdate = () => {
 </script>
 
 <template>
+  <Card v-if="app.hotspotManaged" :title="t('liveConfig.name')">
+    <RouterLink to="/profiles">{{ t('router.profiles') }}</RouterLink>
+  </Card>
+  <template v-else>
   <div v-if="scheduledTasksStore.scheduledtasks.length === 0" class="grid-list-empty">
     <Empty>
       <template #description>
@@ -281,4 +287,5 @@ const onSortUpdate = () => {
   </div>
 
   <Modal />
+  </template>
 </template>

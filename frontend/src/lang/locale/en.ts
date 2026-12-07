@@ -465,6 +465,13 @@ export default {
     insertionPoint: 'The new rule will be inserted here',
     addInsertionPoint: 'Add insertion point',
   },
+  liveConfig: {
+    name: 'Active configuration',
+    outlet: 'Current outbound',
+    unavailable: 'Active configuration unavailable',
+    fixed: 'Fixed rules',
+    suffixRequired: 'Enter at least one domain suffix.',
+  },
   router: {
     overview: 'Overview',
     subscriptions: 'Subscriptions',

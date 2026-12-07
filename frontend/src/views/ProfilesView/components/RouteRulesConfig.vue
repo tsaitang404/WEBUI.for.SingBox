@@ -33,6 +33,7 @@ interface Props {
   outboundOptions: { label: string; value: string }[]
   serverOptions: { label: string; value: string }[]
   ruleSet: IRuleSet[]
+  suffixOnly?: boolean
 }
 
 type GroupKey = 'source' | 'destination' | 'process' | 'rule_set' | 'inline'
@@ -157,7 +158,7 @@ const inferActiveGroups = (rule: IRule) => {
 const handleAdd = () => {
   ruleIndex = -1
   fields.value = DefaultRouteRule()
-  activeGroups.value = new Set()
+  activeGroups.value = new Set(props.suffixOnly ? ['destination'] : [])
   showEditModal.value = true
 }
 
@@ -180,6 +181,8 @@ const parseRawObject = (raw: string): Record<string, unknown> | null => {
 }
 
 const validateRule = () => {
+  if (props.suffixOnly && !fields.value.domain_suffix.length) return 'liveConfig.suffixRequired'
+
   const hasInlineGroup = activeGroups.value.has('inline')
   const raw = hasInlineGroup ? parseRawObject(fields.value.raw) : {}
   if (hasInlineGroup && raw === null) return 'kernel.route.rules.inlineInvalidPayload'
@@ -353,7 +356,7 @@ const renderRule = (rule: IRule) =>
     </template>
   </Empty>
 
-  <Divider v-if="isInsertionPointMissing">
+  <Divider v-if="!suffixOnly && isInsertionPointMissing">
     <Button type="text" size="small" @click="handleAddInsertionPoint">
       {{ t('kernel.addInsertionPoint') }}
     </Button>
@@ -369,7 +372,7 @@ const renderRule = (rule: IRule) =>
         </Divider>
       </div>
       <div v-else class="flex items-start py-2 gap-8">
-        <Switch v-model="rule.enable" border="square" size="small" class="shrink-0" />
+        <Switch v-if="!suffixOnly" v-model="rule.enable" border="square" size="small" class="shrink-0" />
         <div v-tips.fast.overflow="renderRule(rule)" class="font-bold flex-1 rule-content">
           <span
             v-if="hasLost(rule)"
@@ -410,6 +413,7 @@ const renderRule = (rule: IRule) =>
     >
       <template #action>
         <ActionPicker
+          v-if="!suffixOnly"
           :model-value="fields.action"
           :items="actionItems"
           change-label="kernel.route.rules.changeAction"
@@ -421,6 +425,7 @@ const renderRule = (rule: IRule) =>
             v-if="fields.action === RuleAction.Route"
             v-model="fields.action_options"
             :outbound-options="outboundOptions"
+            :outbound-only="suffixOnly"
           />
           <BypassActionEditor
             v-else-if="fields.action === RuleAction.Bypass"
@@ -448,6 +453,7 @@ const renderRule = (rule: IRule) =>
       </template>
 
       <template #match>
+        <template v-if="!suffixOnly">
         <div class="form-item">
           {{ t('kernel.rules.type.clash_mode') }}
           <OptionGroup
@@ -525,6 +531,7 @@ const renderRule = (rule: IRule) =>
           </template>
           <RuleSetMatchGroup v-model="fields" :rule-sets="ruleSet" />
         </Card>
+        </template>
         <Card
           v-if="activeGroups.has('destination')"
           :title="t('kernel.route.rules.groups.destination')"
@@ -532,6 +539,7 @@ const renderRule = (rule: IRule) =>
         >
           <template #extra>
             <Button
+              v-if="!suffixOnly"
               icon="close"
               :icon-size="16"
               type="text"
@@ -539,7 +547,7 @@ const renderRule = (rule: IRule) =>
               @click="removeGroup('destination')"
             />
           </template>
-          <DestinationMatchGroup v-model="fields" />
+          <DestinationMatchGroup v-model="fields" :suffix-only="suffixOnly" />
         </Card>
         <Card
           v-if="activeGroups.has('source')"

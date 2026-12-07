@@ -459,6 +459,13 @@ export default {
     insertionPoint: '新规则将插入到这里',
     addInsertionPoint: '添加插入点',
   },
+  liveConfig: {
+    name: '正在使用的配置',
+    outlet: '当前出口',
+    unavailable: '无法读取正在使用的配置',
+    fixed: '固定规则',
+    suffixRequired: '请至少填写一个域名后缀。',
+  },
   router: {
     overview: '概览',
     subscriptions: '订阅',
