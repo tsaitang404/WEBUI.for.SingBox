@@ -290,7 +290,7 @@ defineExpose({ modalSlots })
             type="text"
             icon="edit"
             :aria-label="t('common.edit')"
-            @click="menus.find((item) => item.label === 'common.edit')?.handler(proxy)"
+            @click="menus.find((item) => item.label === 'common.edit')?.handler?.(proxy)"
           />
         </template>
         <div class="text-12">
