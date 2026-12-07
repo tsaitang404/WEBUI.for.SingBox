@@ -175,7 +175,7 @@ provide(IS_IN_MODAL, true)
         >
           <div
             v-if="title || slots.title || slots.toolbar"
-            class="flex items-center p-16"
+            class="gui-modal-header flex items-center p-16"
             @dblclick.self="toggleMaximize"
           >
             <slot name="title">
@@ -194,12 +194,12 @@ provide(IS_IN_MODAL, true)
             </div>
           </div>
           <div
-            class="flex-1 min-h-0 mx-16"
+            class="gui-modal-body flex-1 min-h-0 mx-16"
             :class="bodyScrollable ? 'overflow-auto' : 'overflow-hidden'"
           >
             <slot></slot>
           </div>
-          <div v-if="footer" class="flex items-center justify-end py-8 px-16 gap-8">
+          <div v-if="footer" class="gui-modal-footer flex items-center justify-end py-8 px-16 gap-8">
             <slot name="action"></slot>
             <slot name="cancel">
               <Button
@@ -249,5 +249,31 @@ provide(IS_IN_MODAL, true)
 }
 .maximize {
   transform: rotate(0deg);
+}
+
+@media (max-width: 640px) {
+  .gui-modal-mask { align-items: flex-end; }
+  .gui-modal-modal {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: min(84dvh, 100%) !important;
+    max-height: 100% !important;
+    border-radius: 12px 12px 0 0;
+  }
+  .gui-modal-header { flex: none; padding: 8px 12px; overflow-wrap: anywhere; }
+  .gui-modal-body { margin-inline: 12px; overscroll-behavior: contain; }
+  .gui-modal-footer {
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .gui-modal-header :deep(.gui-button), .gui-modal-footer :deep(.gui-button) {
+    min-height: 44px;
+    padding-inline: 8px;
+  }
 }
 </style>

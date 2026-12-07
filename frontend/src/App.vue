@@ -120,9 +120,9 @@ if (!appSettings.sessionInfo.requireLogin) {
       </SplashView>
       <template v-else>
         <TitleBar />
-        <div class="flex-1 overflow-y-auto flex flex-col p-8">
+        <div class="workspace flex-1 overflow-y-auto flex flex-col p-8">
           <NavigationBar />
-          <div class="flex flex-col overflow-y-auto mt-8 px-8 h-full">
+          <div class="workspace-view flex flex-col overflow-y-auto mt-8 px-8 h-full">
             <RouterView #="{ Component }">
               <KeepAlive>
                 <component :is="Component" />
@@ -158,7 +158,7 @@ if (!appSettings.sessionInfo.requireLogin) {
 
       <div
         v-if="kernelApiStore.needRestart || kernelApiStore.restarting"
-        class="fixed right-32 bottom-32"
+        class="restart-core fixed right-32 bottom-32"
       >
         <Button
           v-tips="'home.overview.restart'"
@@ -189,5 +189,13 @@ if (!appSettings.sessionInfo.requireLogin) {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+@media (max-width: 640px) {
+  .app-shell { height: 100dvh; background: var(--bg-color); }
+  .app-zoomed { zoom: 1; width: 100%; height: 100%; }
+  .workspace { min-height: 0; padding: 0 10px env(safe-area-inset-bottom, 0px); overflow: hidden; }
+  .workspace-view { flex: 1; height: auto; min-height: 0; padding: 0 0 12px; }
+  .restart-core { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
 </style>
