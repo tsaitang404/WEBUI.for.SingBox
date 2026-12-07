@@ -17,6 +17,7 @@ import (
 	"guiforcores/bridge/auth"
 	"guiforcores/bridge/config"
 	"guiforcores/bridge/event"
+	"guiforcores/bridge/hotspot"
 	"guiforcores/bridge/kernel"
 	"guiforcores/bridge/logging"
 	"guiforcores/bridge/platform"
@@ -163,11 +164,14 @@ func New(options Options) (_ *Application, resultErr error) {
 }
 
 func (a *Application) Run(ctx context.Context) error {
-	prepareContext, cancel := context.WithTimeout(ctx, 15*time.Second)
-	err := platform.PrepareCore(prepareContext, a.options.BaseDir)
-	cancel()
-	if err != nil {
-		return fmt.Errorf("prepare core lifecycle: %w", err)
+	managed := hotspot.Configured()
+	if !managed {
+		prepareContext, cancel := context.WithTimeout(ctx, 15*time.Second)
+		err := platform.PrepareCore(prepareContext, a.options.BaseDir)
+		cancel()
+		if err != nil {
+			return fmt.Errorf("prepare core lifecycle: %w", err)
+		}
 	}
 	slog.Info("application starting",
 		"component", "app",
@@ -180,9 +184,11 @@ func (a *Application) Run(ctx context.Context) error {
 		"log_level", a.options.LogLevel.String(),
 		"log_days", a.options.LogDays,
 	)
-	a.scheduler.Start()
-	go a.kernel.AutoStart(ctx)
-	err = a.server.Run(ctx)
+	if !managed {
+		a.scheduler.Start()
+		go a.kernel.AutoStart(ctx)
+	}
+	err := a.server.Run(ctx)
 	if err != nil {
 		return err
 	}

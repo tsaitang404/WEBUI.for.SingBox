@@ -1,6 +1,5 @@
 import { type RouteRecordRaw } from 'vue-router'
 
-import HotspotView from '@/views/HotspotView/index.vue'
 import HomeView from '@/views/HomeView/index.vue'
 import ProfilesView from '@/views/ProfilesView/index.vue'
 import RulesetsView from '@/views/RulesetsView/index.vue'
@@ -18,7 +17,7 @@ const routes: RouteRecordRaw[] = [
       icon: 'overview',
     },
   },
-  { path: '/hotspot', name: 'Hotspot', component: HotspotView, meta: { name: 'router.hotspot' } },
+  { path: '/hotspot', redirect: '/profiles' },
   {
     path: '/profiles',
     name: 'Profiles',

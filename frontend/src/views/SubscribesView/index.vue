@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAppStore } from '@/stores'
 import { computed } from 'vue'
 import { useI18n, I18nT } from 'vue-i18n'
 
@@ -60,6 +61,7 @@ const menuList: Menu[] = [
 ]
 
 const { t } = useI18n()
+const app = useAppStore()
 const [Modal, modalApi] = useModal({})
 const subscribeStore = useSubscribesStore()
 const appSettingsStore = useAppSettingsStore()
@@ -202,6 +204,10 @@ const onSortUpdate = () => {
 </script>
 
 <template>
+  <Card v-if="app.hotspotManaged" :title="t('liveConfig.name')">
+    <RouterLink to="/profiles">{{ t('router.profiles') }}</RouterLink>
+  </Card>
+  <template v-else>
   <div v-if="subscribeStore.subscribes.length === 0" class="grid-list-empty">
     <Empty>
       <template #description>
@@ -368,6 +374,7 @@ const onSortUpdate = () => {
   </div>
 
   <Modal />
+  </template>
 </template>
 
 <style lang="less" scoped>

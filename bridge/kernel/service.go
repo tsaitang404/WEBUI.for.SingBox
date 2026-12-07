@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"guiforcores/bridge/config"
+	"guiforcores/bridge/hotspot"
 	"guiforcores/bridge/logging"
 	"guiforcores/bridge/platform"
 	"guiforcores/bridge/rpcutil"
@@ -391,6 +392,9 @@ func (s *Service) StartCoreWithProfile(
 }
 
 func (s *Service) startCoreWithProfile(ctx context.Context, profile *profilev1.Profile) (int, error) {
+	if hotspot.Configured() {
+		return -1, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the active core is managed by the Android supervisor"))
+	}
 	s.mu.Lock()
 	if s.closing {
 		s.mu.Unlock()
@@ -421,6 +425,10 @@ func (s *Service) startCoreWithProfile(ctx context.Context, profile *profilev1.P
 }
 
 func (s *Service) launchPreparedCore(ctx context.Context, profile *profilev1.Profile, prepared *preparedCoreStart) (int, error) {
+	if hotspot.Configured() {
+		s.setStopped()
+		return -1, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the active core is managed by the Android supervisor"))
+	}
 	profileID := profile.GetId()
 	runtimeCfg, generatedConfig := prepared.runtime, prepared.config
 	if err := s.config.WriteGeneratedConfig(generatedConfig); err != nil {
@@ -587,6 +595,9 @@ func (s *Service) restartCoreOnce(
 }
 
 func (s *Service) restartCoreWithProfileOnce(ctx context.Context, profile *profilev1.Profile) (*connect.Response[kernelv1.RestartCoreResponse], error) {
+	if hotspot.Configured() {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the active core is managed by the Android supervisor"))
+	}
 	s.mu.Lock()
 	if s.closing {
 		s.mu.Unlock()
@@ -716,6 +727,9 @@ func (s *Service) GetCurrentCoreMemory(
 }
 
 func (s *Service) AutoStart(ctx context.Context) {
+	if hotspot.Configured() {
+		return
+	}
 	appConfig := s.appConfig.Current()
 	if !appConfig.AutoStartKernel {
 		slog.Debug("core auto-start disabled", "component", "kernel", "operation", "auto_start", "result", "skipped")

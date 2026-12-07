@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"reflect"
 	"regexp"
 	"strings"
 	"unicode"
@@ -163,15 +164,15 @@ func Change(data []byte, input Edit) ([]byte, bool, error) {
 		return nil, false, errors.New("keep the primary and backup nodes; maximum 10 nodes and 48 custom rules")
 	}
 	prev := map[string]obj{}
-	out := []any{}
-	for _, x := range sequence(root["outbounds"]) {
+	originalOutbounds := sequence(root["outbounds"])
+	for _, x := range originalOutbounds {
 		n := object(x)
 		if text(n["type"]) == "trojan" {
 			prev[text(n["tag"])] = n
-		} else {
-			out = append(out, n)
 		}
 	}
+	out := []any{}
+	newNodes := map[string]obj{}
 	targets := map[string]bool{"direct": true, "default-egress": true}
 	for _, n := range input.Nodes {
 		if !tagRE.MatchString(n.Tag) || targets[n.Tag] || !validIP(n.Server) || n.Port < 1 || n.Port > 65535 || !domain(n.SNI) {
@@ -185,11 +186,35 @@ func Change(data []byte, input Edit) ([]byte, bool, error) {
 		if len(password) == 0 || len(password) > 512 || strings.IndexFunc(password, unicode.IsControl) >= 0 {
 			return nil, false, errors.New("a new node needs a valid password")
 		}
-		out = append(out, obj{"type": "trojan", "tag": n.Tag, "server": n.Server, "server_port": n.Port, "password": password,
-			"tls": obj{"enabled": true, "server_name": n.SNI, "alpn": []string{"h2", "http/1.1"}}})
+		// Update only supported fields; preserve other runtime options.
+		candidate := obj{"type": "trojan", "tag": n.Tag}
+		for k, v := range prev[n.Tag] {
+			candidate[k] = v
+		}
+		tls := obj{"enabled": true, "alpn": []string{"h2", "http/1.1"}}
+		for k, v := range object(candidate["tls"]) {
+			tls[k] = v
+		}
+		tls["enabled"], tls["server_name"] = true, n.SNI
+		candidate["server"], candidate["server_port"], candidate["password"], candidate["tls"] = n.Server, float64(n.Port), password, tls
+		newNodes[n.Tag] = candidate
 	}
 	if !targets["silk"] || !targets["soul"] {
 		return nil, false, errors.New("Silk and Soul cannot be removed from this hotspot")
+	}
+	for _, x := range originalOutbounds {
+		n := object(x)
+		if text(n["type"]) != "trojan" {
+			out = append(out, n)
+		} else if tag := text(n["tag"]); newNodes[tag] != nil {
+			out = append(out, newNodes[tag])
+			delete(newNodes, tag)
+		}
+	}
+	for _, n := range input.Nodes {
+		if candidate := newNodes[n.Tag]; candidate != nil {
+			out = append(out, candidate)
+		}
 	}
 	routes := []any{}
 	custom := []any{}
@@ -221,6 +246,9 @@ func Change(data []byte, input Edit) ([]byte, bool, error) {
 	}
 	if !inserted {
 		return nil, false, fmt.Errorf("mainland rule not found; no changes made")
+	}
+	if reflect.DeepEqual(originalOutbounds, out) && reflect.DeepEqual(sequence(route["rules"]), routes) {
+		return data, false, nil
 	}
 	before, _ := json.Marshal(root)
 	root["outbounds"] = out

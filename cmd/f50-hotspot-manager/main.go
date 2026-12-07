@@ -90,6 +90,11 @@ func activePID() int {
 	if e != nil || path != base+"/sing-box" {
 		return 0
 	}
+	args, e := read(fmt.Sprintf("/proc/%d/cmdline", p), 2048)
+	if e != nil || !bytes.Contains(args, []byte("\x00run\x00")) ||
+		!bytes.Contains(args, []byte("\x00-c\x00"+config+"\x00")) {
+		return 0
+	}
 	if _, e = os.Stat(run + "/active.guard"); e != nil {
 		return 0
 	}

@@ -251,6 +251,7 @@ func (s *Server) buildProtectedMux() *http.ServeMux {
 	})
 
 	mux.HandleFunc("/api/kernel/", s.handleKernelProxy)
+	mux.HandleFunc("/api/hotspot/mode", s.hotspotRoute)
 	mux.HandleFunc("/api/hotspot/state", s.hotspotRoute)
 	mux.HandleFunc("/api/hotspot/save", s.hotspotRoute)
 	s.registerAppRoutes(mux)

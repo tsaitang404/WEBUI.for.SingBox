@@ -70,3 +70,32 @@ func TestRejectStaleProtectedAndUnsafeEdits(t *testing.T) {
 		t.Fatal("accepted local socket as a managed proxy endpoint")
 	}
 }
+
+func TestNodeChangeRetainsUnownedOptionsAndOutboundPositions(t *testing.T) {
+	data := bytes.ReplaceAll([]byte(sample), []byte(`"server":"1.1.1.1"`), []byte(`"server":"1.1.1.1","connect_timeout":"12s"`))
+	data = bytes.ReplaceAll(data, []byte(`"server_name":"silk.example.net"`), []byte(`"server_name":"silk.example.net","min_version":"1.2"`))
+	s, err := Read(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, changed, err := Change(data, s.Edit); err != nil || changed {
+		t.Fatalf("untouched: %v %v", changed, err)
+	}
+	s.Nodes[0].Port = 9443
+	next, changed, err := Change(data, s.Edit)
+	if err != nil || !changed {
+		t.Fatalf("edit: %v %v", changed, err)
+	}
+	var root obj
+	if err = json.Unmarshal(next, &root); err != nil {
+		t.Fatal(err)
+	}
+	out := sequence(root["outbounds"])
+	n := object(out[2])
+	if text(object(out[0])["tag"]) != "default-egress" ||
+		text(n["tag"]) != "silk" || n["server_port"] != float64(9443) ||
+		text(n["password"]) != "silk-test-only" || text(n["connect_timeout"]) != "12s" ||
+		text(object(n["tls"])["min_version"]) != "1.2" {
+		t.Fatal("active edit rewrote other settings or exposed a different apply model")
+	}
+}

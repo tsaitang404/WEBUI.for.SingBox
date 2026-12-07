@@ -6,8 +6,6 @@ import (
 	"io"
 	"net"
 	stdhttp "net/http"
-	"os"
-	"runtime"
 	"time"
 
 	"guiforcores/bridge/hotspot"
@@ -32,6 +30,10 @@ func (s *Server) hotspotRoute(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 	}
 	if s.options.Auth.SecretHash() == "" {
 		jsonResponse(w, FlagResult{Flag: false, Data: "set a WebUI password before managing hotspot routing"})
+		return
+	}
+	if r.URL.Path == "/api/hotspot/mode" {
+		jsonResponse(w, FlagResult{Flag: hotspot.Configured()})
 		return
 	}
 	to := "/state"
@@ -67,15 +69,15 @@ func (s *Server) hotspotRoute(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 
 // Android's authenticated browser may still have an old standalone tab open.
 func hotspotOwnsLauncher(path string) bool {
-	if runtime.GOOS != "android" {
+	if !hotspot.Configured() {
 		return false
 	}
 	switch path {
 	case "/api/rpc/kernel.v1.KernelRuntimeService/StartCore",
 		"/api/rpc/kernel.v1.KernelRuntimeService/StartCoreWithProfile",
-		"/api/rpc/kernel.v1.KernelRuntimeService/RestartCore":
-		info, err := os.Stat(hotspot.SocketPath)
-		return err == nil && info.Mode()&os.ModeSocket != 0
+		"/api/rpc/kernel.v1.KernelRuntimeService/RestartCore",
+		"/api/rpc/kernel.v1.KernelRuntimeService/StopCore":
+		return true
 	default:
 		return false
 	}

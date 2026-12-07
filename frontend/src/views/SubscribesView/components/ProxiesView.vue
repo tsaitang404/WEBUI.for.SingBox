@@ -11,14 +11,18 @@ import { buildSmartRegExp, deepClone, message, sampleID } from '@/utils'
 import Button from '@/components/Button/index.vue'
 import ResourceConflictNotice from '@/components/ResourceConflictNotice/index.vue'
 
+import { liveProxySource, type LiveConfig } from '@/utils/liveConfig'
+
 import type { Menu, Subscription } from '@/types/app'
 import type { ExpectedRevision } from '../../../../gen/common/v1/sync_pb'
 
 interface Props {
-  sub: Subscription
+  sub: Pick<Subscription, 'id' | 'name' | 'proxies'>
+  live?: boolean
 }
 
 const props = defineProps<Props>()
+const emit = defineEmits<{ saved: [] }>()
 
 let editId = ''
 const isEdit = ref(false)
@@ -31,6 +35,7 @@ const details = ref()
 const allFieldsProxies = ref<any[]>([])
 const sub = ref(deepClone(props.sub))
 sub.value.proxies ??= []
+let snapshot: LiveConfig | undefined
 let baseRevision: Pick<ExpectedRevision, 'instanceId' | 'revision'> | undefined
 
 const [showDetails, toggleDetails] = useBool(false)
@@ -123,15 +128,21 @@ const handleSave = async () => {
       proxies.some((vv) => vv.tag === v.tag),
     )
     const sortedArray = proxies.map((v) => filteredProxies.find((vv) => vv.tag === v.tag))
-    await subscribeStore.saveSubscriptionContent(
+    if (props.live) {
+      if (!snapshot) throw new Error('Active configuration was not loaded')
+      await liveProxySource.save(snapshot, sortedArray)
+    } else await subscribeStore.saveSubscriptionContent(
       id,
       JSON.stringify(sortedArray, null, 2),
       proxies.map((proxy) => proxy.id),
       baseRevision,
     )
+    emit('saved')
     await handleSubmit()
   } catch (error: any) {
-    if (isResourceConflict(error) || isResourceNotFound(error)) {
+    if (props.live && error instanceof Error && error.message.startsWith('configuration changed;')) {
+      conflict.value = 'changed'
+    } else if (isResourceConflict(error) || isResourceNotFound(error)) {
       await subscribeStore.setupSubscribes().catch(() => undefined)
       conflict.value = isResourceNotFound(error) ? 'deleted' : 'changed'
     } else {
@@ -143,7 +154,10 @@ const handleSave = async () => {
 
 const handleAdd = async () => {
   editId = ''
-  details.value = ''
+  details.value = props.live
+    ? JSON.stringify({ type: 'trojan', tag: '', server: '', server_port: 443,
+      password: '', tls: { enabled: true, server_name: '' } }, null, 2)
+    : ''
   isEdit.value = true
   toggleDetails()
 }
@@ -184,7 +198,14 @@ const onEditEnd = async () => {
 }
 
 const initAllFieldsProxies = async () => {
-  if (allFieldsProxies.value.length) return
+  if (allFieldsProxies.value.length || (props.live && snapshot)) return
+  if (props.live) {
+    const loaded = await liveProxySource.load()
+    snapshot = loaded.snapshot
+    allFieldsProxies.value = loaded.proxies
+    sub.value.proxies = loaded.proxies.map(({ tag, type }) => ({ id: tag, tag, type }))
+    return
+  }
   const { content: latestContent, revision } =
     await subscribeStore.getSubscriptionContentWithRevision(sub.value.id)
   const content = latestContent || '[]'
@@ -192,9 +213,20 @@ const initAllFieldsProxies = async () => {
   baseRevision = revision
 }
 
+if (props.live) {
+  void initAllFieldsProxies().catch(error => message.error(error.message || error))
+}
+
 const loadLatest = async () => {
   reloading.value = true
   try {
+    if (props.live) {
+      snapshot = undefined
+      allFieldsProxies.value = []
+      await initAllFieldsProxies()
+      conflict.value = null
+      return
+    }
     await subscribeStore.setupSubscribes()
     const latest = subscribeStore.getSubscribeById(props.sub.id)
     if (!latest) {
