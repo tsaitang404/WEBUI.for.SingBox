@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useTemplateRef, watch } from 'vue'
+import { ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import logo from '@/assets/logo'
@@ -13,7 +13,7 @@ import {
 } from '@/stores'
 import { APP_TITLE, debounce, message } from '@/utils'
 
-import { liveConfig, type LiveConfig } from '@/utils/liveConfig'
+import ManagedOverview from './components/ManagedOverview.vue'
 import { useModal } from '@/components/Modal'
 
 import OverView from './components/OverView.vue'
@@ -22,11 +22,6 @@ import KernelLogs from './components/KernelLogs.vue'
 import GroupsController from './components/GroupsController.vue'
 
 const app = useAppStore()
-const active = ref<LiveConfig>()
-const refreshActive = async () => {
-  try { active.value = await liveConfig() } catch { active.value = undefined }
-}
-watch(() => app.hotspotManaged, (enabled) => { if (enabled) void refreshActive() }, { immediate: true })
 const showController = ref(false)
 const controllerRef = useTemplateRef('controllerRef')
 
@@ -90,14 +85,7 @@ const onMouseWheel = (e: WheelEvent) => {
 </script>
 
 <template>
-  <Card v-if="app.hotspotManaged" :title="t('liveConfig.name')">
-    <div v-if="active">{{ t('liveConfig.outlet') }}: {{ active.current || '—' }}</div>
-    <div v-else>{{ t('liveConfig.unavailable') }}</div>
-    <RouterLink to="/profiles">{{ t('router.profiles') }}</RouterLink>
-    <template #extra>
-      <Button type="text" @click="refreshActive">{{ t('common.refresh') }}</Button>
-    </template>
-  </Card>
+  <ManagedOverview v-if="app.hotspotManaged" />
   <div v-else class="relative overflow-hidden h-full" @wheel.passive="onMouseWheel">
     <div
       v-if="(!kernelApiStore.running && !kernelApiStore.stopping) || kernelApiStore.starting"

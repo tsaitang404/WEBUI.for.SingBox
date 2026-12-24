@@ -30,6 +30,8 @@ import RulesetForm from './components/RulesetForm.vue'
 import RulesetHub from './components/RulesetHub.vue'
 import RulesetPreview from './components/RulesetPreview.vue'
 import RulesetView from './components/RulesetView.vue'
+import ActiveRuleSets from './components/ActiveRuleSets.vue'
+import LiveImportForm from '@/views/ProfilesView/components/LiveImportForm.vue'
 
 const sourceMenuList: Menu[] = [
   {
@@ -79,6 +81,11 @@ const handleImportRuleset = async () => {
   })
   modalApi.setContent(RulesetHub)
   modalApi.open()
+}
+
+const handleImportLive = (id: string) => {
+  modalApi.setProps({ title: 'liveConfig.importRules', width: '90', maxHeight: '90' })
+  modalApi.setContent(LiveImportForm, { id, kind: 'rules' }).open()
 }
 
 const handleShowRulesetForm = async (id?: string, isUpdate = false) => {
@@ -201,10 +208,10 @@ const onSortUpdate = () => {
 </script>
 
 <template>
-  <Card v-if="app.hotspotManaged" :title="t('liveConfig.name')">
-    <RouterLink to="/profiles">{{ t('router.profiles') }}</RouterLink>
+  <ActiveRuleSets v-if="app.hotspotManaged" />
+  <Card v-if="app.hotspotManaged" :title="t('liveConfig.rulesetLibrary')" class="mb-8">
+    <p>{{ t('liveConfig.rulesetNotice') }}</p>
   </Card>
-  <template v-else>
   <div v-if="rulesetsStore.rulesets.length === 0" class="grid-list-empty">
     <Empty>
       <template #description>
@@ -252,6 +259,9 @@ const onSortUpdate = () => {
       :disabled="r.disabled"
       class="grid-list-item"
     >
+      <template v-if="app.hotspotManaged && r.format === RulesetFormat.Source" #title-suffix>
+        <Button size="small" type="text" @click.stop="handleImportLive(r.id)">{{ t('liveConfig.importRules') }}</Button>
+      </template>
       <template #title-prefix>
         <Tag v-if="r.updating" color="cyan" size="small">
           {{ t('ruleset.updating') }}
@@ -340,5 +350,4 @@ const onSortUpdate = () => {
   </div>
 
   <Modal />
-  </template>
 </template>

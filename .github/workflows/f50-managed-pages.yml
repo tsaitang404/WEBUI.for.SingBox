@@ -1,0 +1,43 @@
+name: F50 managed WebUI
+on:
+  push:
+    branches: [fix/f50-managed-pages]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v4
+        with:
+          version: latest
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: pnpm --dir frontend test
+      - run: pnpm --dir frontend build
+      - run: go run ./tests -short ./... -count=1 -timeout=180s
+      - name: Android ARM64 build
+        env:
+          GOOS: android
+          GOARCH: arm64
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist-f50
+          go build -trimpath -ldflags="-s -w -X main.version=1.1.4-f50-pages" -o dist-f50/webui.for.singbox .
+          go build -trimpath -ldflags="-s -w" -o dist-f50/hotspot-manager ./cmd/f50-hotspot-manager
+          (cd dist-f50 && sha256sum webui.for.singbox hotspot-manager > SHA256SUMS)
+          tar -czf f50-managed-webui-android-arm64.tar.gz -C dist-f50 .
+      - uses: actions/upload-artifact@v6
+        with:
+          name: f50-managed-webui-android-arm64
+          path: f50-managed-webui-android-arm64.tar.gz
+          retention-days: 1

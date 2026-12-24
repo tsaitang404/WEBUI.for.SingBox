@@ -184,8 +184,9 @@ func (a *Application) Run(ctx context.Context) error {
 		"log_level", a.options.LogLevel.String(),
 		"log_days", a.options.LogDays,
 	)
+	// Resource schedules refresh the staging library, never the supervised hotspot.
+	a.scheduler.Start()
 	if !managed {
-		a.scheduler.Start()
 		go a.kernel.AutoStart(ctx)
 	}
 	err := a.server.Run(ctx)

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"guiforcores/bridge/config"
+	"guiforcores/bridge/hotspot"
 	"guiforcores/bridge/logging"
 	"guiforcores/bridge/platform"
 	"guiforcores/bridge/rpcutil"
@@ -1392,7 +1393,7 @@ func updateRulesetAt(items []ruleset, idx int) (*appv1.TaskResult, bool) {
 }
 
 func (s *appRuntimeService) notifyReferencedResourcesChanged(domain syncstate.Domain, ids []string) {
-	if s.kernel != nil {
+	if !hotspot.Configured() && s.kernel != nil {
 		s.kernel.ReferencedResourcesChanged(domain, ids)
 	}
 }

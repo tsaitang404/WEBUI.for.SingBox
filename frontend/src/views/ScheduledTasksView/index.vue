@@ -180,10 +180,9 @@ const onSortUpdate = () => {
 </script>
 
 <template>
-  <Card v-if="app.hotspotManaged" :title="t('liveConfig.name')">
-    <RouterLink to="/profiles">{{ t('router.profiles') }}</RouterLink>
+  <Card v-if="app.hotspotManaged" :title="t('liveConfig.tasksTitle')" class="mb-8">
+    <p>{{ t('liveConfig.tasksNotice') }}</p>
   </Card>
-  <template v-else>
   <div v-if="scheduledTasksStore.scheduledtasks.length === 0" class="grid-list-empty">
     <Empty>
       <template #description>
@@ -238,6 +237,9 @@ const onSortUpdate = () => {
           <Button type="link" size="small" icon="more" />
           <template #overlay>
             <div class="flex flex-col gap-4 min-w-64 p-4">
+              <Button type="text" @click="handleRunTask(s.id)">{{ t('scheduledtasks.run') }}</Button>
+              <Button type="text" @click="menuList[1]?.handler?.(s.id)">{{ t('scheduledtasks.next') }}</Button>
+              <Button type="text" @click="handleShowTaskLogs(s.id)">{{ t('scheduledtasks.log') }}</Button>
               <Button type="text" @click="handleDisableTask(s)">
                 {{ s.disabled ? t('common.enable') : t('common.disable') }}
               </Button>
@@ -253,6 +255,8 @@ const onSortUpdate = () => {
       </template>
 
       <template v-else #extra>
+        <Button type="text" size="small" @click="handleRunTask(s.id)">{{ t('scheduledtasks.run') }}</Button>
+        <Button type="text" size="small" @click="handleShowTaskLogs(s.id)">{{ t('scheduledtasks.log') }}</Button>
         <Button type="text" size="small" @click="handleDisableTask(s)">
           {{ s.disabled ? t('common.enable') : t('common.disable') }}
         </Button>
@@ -287,5 +291,4 @@ const onSortUpdate = () => {
   </div>
 
   <Modal />
-  </template>
 </template>

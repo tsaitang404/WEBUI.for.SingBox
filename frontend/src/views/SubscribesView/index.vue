@@ -31,6 +31,7 @@ import ProxiesEditor from './components/ProxiesEditor.vue'
 import ProxiesView from './components/ProxiesView.vue'
 import SubscribeForm from './components/SubscribeForm.vue'
 import SubscribeScript from './components/SubscribeScript.vue'
+import LiveImportForm from '@/views/ProfilesView/components/LiveImportForm.vue'
 
 const menuList: Menu[] = [
   {
@@ -132,6 +133,11 @@ const handleEditProxies = (id: string, editor = false) => {
   }
 }
 
+const handleImportLive = (id: string) => {
+  modalApi.setProps({ title: 'liveConfig.importNodes', width: '90', maxHeight: '90' })
+  modalApi.setContent(LiveImportForm, { id, kind: 'nodes' }).open()
+}
+
 const handleUpdateSub = async (s: Subscription) => {
   try {
     notifyUpdateResults(await subscribeStore.updateSubscribe(s.id))
@@ -204,10 +210,10 @@ const onSortUpdate = () => {
 </script>
 
 <template>
-  <Card v-if="app.hotspotManaged" :title="t('liveConfig.name')">
-    <RouterLink to="/profiles">{{ t('router.profiles') }}</RouterLink>
+  <Card v-if="app.hotspotManaged" :title="t('liveConfig.subscriptionLibrary')" class="mb-8">
+    <p>{{ t('liveConfig.subscriptionNotice') }}</p>
+    <RouterLink to="/profiles">{{ t('liveConfig.name') }}</RouterLink>
   </Card>
-  <template v-else>
   <div v-if="subscribeStore.subscribes.length === 0" class="grid-list-empty">
     <Empty>
       <template #description>
@@ -256,6 +262,9 @@ const onSortUpdate = () => {
       </template>
 
       <template #title-suffix>
+        <Button v-if="app.hotspotManaged" size="small" type="text" @click.stop="handleImportLive(s.id)">
+          {{ t('liveConfig.importNodes') }}
+        </Button>
         <Icon
           v-if="s.website"
           v-tips="'subscribe.website'"
@@ -374,7 +383,6 @@ const onSortUpdate = () => {
   </div>
 
   <Modal />
-  </template>
 </template>
 
 <style lang="less" scoped>

@@ -99,3 +99,26 @@ func TestNodeChangeRetainsUnownedOptionsAndOutboundPositions(t *testing.T) {
 		t.Fatal("active edit rewrote other settings or exposed a different apply model")
 	}
 }
+
+func TestRuleSetMetadataDoesNotExposePathsOrURLs(t *testing.T) {
+	var root obj
+	if err := json.Unmarshal([]byte(sample), &root); err != nil {
+		t.Fatal(err)
+	}
+	object(root["route"])["rule_set"] = []any{
+		obj{"tag": "geoip-cn", "type": "local", "format": "binary", "path": "/private/secret-source.srs"},
+		obj{"tag": "remote", "type": "remote", "format": "source", "url": "https://example.org/private-token"},
+	}
+	b, _ := json.Marshal(root)
+	state, err := Read(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(state.RuleSets) != 2 || state.RuleSets[0].Tag != "geoip-cn" {
+		t.Fatal("missing active metadata")
+	}
+	encoded, _ := json.Marshal(state)
+	if bytes.Contains(encoded, []byte("secret-source")) || bytes.Contains(encoded, []byte("private-token")) {
+		t.Fatal("rule source leaked")
+	}
+}

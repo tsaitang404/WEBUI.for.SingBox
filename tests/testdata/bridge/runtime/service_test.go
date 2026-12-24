@@ -1039,3 +1039,18 @@ func newTestRuntimeService(kernelController KernelController) *Service {
 	configStore, _ := config.NewStore(paths)
 	return NewService(nil, paths, configStore, nil, kernelController)
 }
+
+type hotspotRestartSpy struct{ calls int }
+
+func (s *hotspotRestartSpy) ReferencedResourcesChanged(syncstate.Domain, []string) { s.calls++ }
+
+func TestManagedLibraryRefreshCannotRestartHotspot(t *testing.T) {
+	t.Setenv("WEBUI_MANAGED_HOTSPOT", "1")
+	spy := &hotspotRestartSpy{}
+	service := &appRuntimeService{kernel: spy}
+	service.notifyReferencedResourcesChanged(syncstate.DomainSubscriptions, []string{"sub"})
+	service.notifyReferencedResourcesChanged(syncstate.DomainRuleSets, []string{"ruleset"})
+	if spy.calls != 0 {
+		t.Fatal("staged resource refresh requested core restart")
+	}
+}

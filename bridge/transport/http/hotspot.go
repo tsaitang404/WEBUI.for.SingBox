@@ -28,12 +28,14 @@ func (s *Server) hotspotRoute(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		stdhttp.Error(w, "Method not allowed", stdhttp.StatusMethodNotAllowed)
 		return
 	}
-	if s.options.Auth.SecretHash() == "" {
-		jsonResponse(w, FlagResult{Flag: false, Data: "set a WebUI password before managing hotspot routing"})
-		return
-	}
+	// Mode is independent of login-password setup. A missing password must not
+	// fall back to the standalone UI or permit a second core launcher.
 	if r.URL.Path == "/api/hotspot/mode" {
 		jsonResponse(w, FlagResult{Flag: hotspot.Configured()})
+		return
+	}
+	if s.options.Auth.SecretHash() == "" {
+		jsonResponse(w, FlagResult{Flag: false, Data: "set a WebUI password before managing hotspot routing"})
 		return
 	}
 	to := "/state"

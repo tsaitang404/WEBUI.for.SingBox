@@ -1,17 +1,20 @@
 import { apiCall } from '@/bridge/http'
 import { DefaultRouteRule } from '@/constant/profile'
 
-type Node = { tag: string; server: string; port: number; sni: string; password?: string }
-type Rule = { domain: string; outbound: string }
+export type LiveNode = { tag: string; server: string; port: number; sni: string; password?: string }
+export type LiveRule = { domain: string; outbound: string }
 export type LiveConfig = {
   revision: string
-  nodes: Node[]
-  rules: Rule[]
+  nodes: LiveNode[]
+  rules: LiveRule[]
   running: boolean
   current: string
   fallback: string[]
   openai: string[]
   china: string[]
+  ruleSets?: { tag: string; type: string; format: string }[]
+  health?: Record<string, 'up' | 'down' | 'unknown'>
+  traffic?: { upload: number; download: number; connections: number }
 }
 
 export async function liveConfig(edit?: Pick<LiveConfig, 'revision' | 'nodes' | 'rules'>) {
@@ -51,7 +54,7 @@ function assertFields(value: unknown, fields: string[]): Record<string, unknown>
   return value as Record<string, unknown>
 }
 
-export function parseProxy(value: unknown): Node {
+export function parseProxy(value: unknown): LiveNode {
   const { type, tag, server, server_port, password, tls } = assertFields(value,
     ['type', 'tag', 'server', 'server_port', 'password', 'tls'])
   const { enabled, server_name } = assertFields(tls, ['enabled', 'server_name'])
@@ -64,7 +67,7 @@ export function parseProxy(value: unknown): Node {
   return { tag, server: server.trim(), port: server_port, sni: server_name.trim().toLowerCase(), password }
 }
 
-export function toLiveRules(rules: Rule[]) {
+export function toLiveRules(rules: LiveRule[]) {
   return rules.map(({ domain, outbound }) => {
     const rule = DefaultRouteRule()
     rule.domain_suffix = [domain]
@@ -73,7 +76,7 @@ export function toLiveRules(rules: Rule[]) {
   })
 }
 
-export function parseLiveRules(rules: IRule[]): Rule[] {
+export function parseLiveRules(rules: IRule[]): LiveRule[] {
   return rules.flatMap(rule => {
     if (rule.domain_suffix.length < 1 || !rule.action_options.outbound) {
       throw new Error('A domain suffix and outbound are required')
@@ -83,4 +86,54 @@ export function parseLiveRules(rules: IRule[]): Rule[] {
       outbound: rule.action_options.outbound,
     }))
   })
+}
+
+export function compatibleNodes(content: string, snapshot: LiveConfig) {
+  const values: unknown = JSON.parse(content)
+  if (!Array.isArray(values)) throw new Error('Subscription content must be a node list')
+  const tags = new Set(snapshot.nodes.map(n => n.tag))
+  const candidates: LiveNode[] = []
+  let skipped = 0
+  for (const raw of values) {
+    try {
+      const node = parseProxy(raw)
+      if (!/^[a-z][a-z0-9-]{0,31}$/.test(node.tag) || tags.has(node.tag) ||
+          !node.password || !node.sni || !node.server || !/^[0-9a-fA-F:.]+$/.test(node.server) || node.port < 1 || node.port > 65535)
+        throw new Error('Incompatible or conflicting node')
+      tags.add(node.tag)
+      candidates.push(node)
+    } catch { skipped++ }
+  }
+  return { candidates, skipped, slots: Math.max(0, 10 - snapshot.nodes.length) }
+}
+
+export function compatibleRuleSuffixes(content: string, snapshot: LiveConfig) {
+  const source: unknown = JSON.parse(content)
+  if (!source || typeof source !== 'object' || !Array.isArray((source as {rules?: unknown}).rules))
+    throw new Error('Only JSON source rule sets are supported')
+  const rules = (source as {rules: unknown[]}).rules
+  const existing = new Set(snapshot.rules.map(r => r.domain))
+  const fixed = snapshot.openai
+  const suffixes: string[] = []
+  let skipped = 0
+  for (const entry of rules) {
+    if (!entry || typeof entry !== 'object' || Object.keys(entry).length !== 1) {
+      skipped++
+      continue
+    }
+    const value = (entry as {domain_suffix?: unknown}).domain_suffix
+    const values = typeof value === 'string' ? [value] : value
+    if (!Array.isArray(values)) { skipped++; continue }
+    for (const item of values) {
+      const suffix = typeof item === 'string' ? item.trim().replace(/^\./, '').toLowerCase() : ''
+      if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(suffix) || existing.has(suffix) ||
+          fixed.some(f => suffix === f || suffix.endsWith('.' + f))) {
+        skipped++
+        continue
+      }
+      existing.add(suffix)
+      suffixes.push(suffix)
+    }
+  }
+  return { candidates: suffixes, skipped, slots: Math.max(0, 48 - snapshot.rules.length) }
 }

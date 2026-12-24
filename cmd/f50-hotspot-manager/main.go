@@ -103,28 +103,35 @@ func activePID() int {
 
 var runtimeHTTP = &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}
 
-func current() string {
+func clashGet(path string) (*http.Response, error) {
+	if path != "/proxies/default-egress" && path != "/connections" {
+		return nil, errors.New("invalid status endpoint")
+	}
 	b, e := read(base+"/clash.curlrc", 256)
 	if e != nil {
-		return ""
+		return nil, errors.New("status unavailable")
 	}
 	parts := strings.Split(strings.TrimSpace(string(b)), `Authorization: Bearer `)
 	if len(parts) != 2 {
-		return ""
+		return nil, errors.New("status unavailable")
 	}
 	secret := strings.TrimSuffix(parts[1], `"`)
 	if len(secret) != 48 {
-		return ""
+		return nil, errors.New("status unavailable")
 	}
 	if _, e = strconv.ParseUint(secret[:16], 16, 64); e != nil {
-		return ""
+		return nil, errors.New("status unavailable")
 	}
-	req, e := http.NewRequest(http.MethodGet, "http://127.0.0.1:17986/proxies/default-egress", nil)
+	req, e := http.NewRequest(http.MethodGet, "http://127.0.0.1:17986"+path, nil)
 	if e != nil {
-		return ""
+		return nil, e
 	}
 	req.Header.Set("Authorization", "Bearer "+secret)
-	res, e := runtimeHTTP.Do(req)
+	return runtimeHTTP.Do(req)
+}
+
+func current() string {
+	res, e := clashGet("/proxies/default-egress")
 	if e != nil {
 		return ""
 	}
@@ -144,6 +151,51 @@ func current() string {
 	}
 	return ""
 }
+
+// Only aggregate counters leave this process; individual connection details
+// and the controller credential never enter the WebUI response.
+func traffic() *hotspot.TrafficInfo {
+	res, e := clashGet("/connections")
+	if e != nil {
+		return nil
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		return nil
+	}
+	var data struct {
+		Upload      uint64            `json:"uploadTotal"`
+		Download    uint64            `json:"downloadTotal"`
+		Connections []json.RawMessage `json:"connections"`
+	}
+	if json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(&data) != nil {
+		return nil
+	}
+	return &hotspot.TrafficInfo{Upload: data.Upload, Download: data.Download, Connections: len(data.Connections)}
+}
+
+func health() map[string]string {
+	result := map[string]string{}
+	for _, tag := range []string{"silk", "soul"} {
+		path := run + "/" + tag + ".ok"
+		info, err := os.Stat(path)
+		value := "unknown"
+		if err == nil && time.Since(info.ModTime()) < 30*time.Second {
+			b, err := read(path, 16)
+			if err == nil {
+				switch strings.TrimSpace(string(b)) {
+				case "yes":
+					value = "up"
+				case "no":
+					value = "down"
+				}
+			}
+		}
+		result[tag] = value
+	}
+	return result
+}
+
 func view(data []byte) (hotspot.State, error) {
 	s, e := hotspot.Read(data)
 	if e != nil {
@@ -152,6 +204,8 @@ func view(data []byte) (hotspot.State, error) {
 	s.Running = activePID() != 0
 	if s.Running {
 		s.Current = current()
+		s.Traffic = traffic()
+		s.Health = health()
 	}
 	return s, nil
 }

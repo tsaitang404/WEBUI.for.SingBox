@@ -32,13 +32,28 @@ type Edit struct {
 	Nodes    []Node `json:"nodes"`
 	Rules    []Rule `json:"rules"`
 }
+type RuleSetInfo struct {
+	Tag    string `json:"tag"`
+	Type   string `json:"type"`
+	Format string `json:"format"`
+}
+
+type TrafficInfo struct {
+	Upload      uint64 `json:"upload"`
+	Download    uint64 `json:"download"`
+	Connections int    `json:"connections"`
+}
+
 type State struct {
 	Edit
-	Running  bool     `json:"running"`
-	Current  string   `json:"current"`
-	Fallback []string `json:"fallback"`
-	OpenAI   []string `json:"openai"`
-	China    []string `json:"china"`
+	Running  bool              `json:"running"`
+	Current  string            `json:"current"`
+	Fallback []string          `json:"fallback"`
+	OpenAI   []string          `json:"openai"`
+	China    []string          `json:"china"`
+	RuleSets []RuleSetInfo     `json:"ruleSets"`
+	Health   map[string]string `json:"health,omitempty"`
+	Traffic  *TrafficInfo      `json:"traffic,omitempty"`
 }
 
 var ErrConflict = errors.New("configuration changed; reload and try again")
@@ -117,6 +132,14 @@ func parse(data []byte) (obj, State, error) {
 		return nil, s, errors.New("managed config is not valid")
 	}
 	s.Edit = Edit{Revision: revision(data), Nodes: []Node{}, Rules: []Rule{}}
+	s.RuleSets = []RuleSetInfo{}
+	for _, entry := range sequence(object(root["route"])["rule_set"]) {
+		r := object(entry)
+		if tag := text(r["tag"]); tag != "" {
+			// Never expose local paths or remote subscription URLs.
+			s.RuleSets = append(s.RuleSets, RuleSetInfo{tag, text(r["type"]), text(r["format"])})
+		}
+	}
 	for _, x := range sequence(root["outbounds"]) {
 		n := object(x)
 		switch text(n["type"]) {
