@@ -103,6 +103,29 @@ func activePID() int {
 
 var runtimeHTTP = &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}}
 
+// Only the two known local controller endpoints are allowed. The live config
+// determines which bind is currently in effect; never send its credential to
+// an arbitrary address from the config.
+func controllerAddress(data []byte) (string, error) {
+	var value struct {
+		Experimental struct {
+			ClashAPI struct {
+				Controller string `json:"external_controller"`
+			} `json:"clash_api"`
+		} `json:"experimental"`
+	}
+	if err := json.Unmarshal(data, &value); err != nil {
+		return "", errors.New("invalid controller configuration")
+	}
+	address := value.Experimental.ClashAPI.Controller
+	switch address {
+	case "127.0.0.1:17986", "192.168.0.1:17986":
+		return address, nil
+	default:
+		return "", errors.New("unsupported local controller address")
+	}
+}
+
 func clashGet(path string) (*http.Response, error) {
 	if path != "/proxies/default-egress" && path != "/connections" {
 		return nil, errors.New("invalid status endpoint")
@@ -122,7 +145,15 @@ func clashGet(path string) (*http.Response, error) {
 	if _, e = strconv.ParseUint(secret[:16], 16, 64); e != nil {
 		return nil, errors.New("status unavailable")
 	}
-	req, e := http.NewRequest(http.MethodGet, "http://127.0.0.1:17986"+path, nil)
+	configData, e := read(config, 1<<20)
+	if e != nil {
+		return nil, errors.New("status unavailable")
+	}
+	address, e := controllerAddress(configData)
+	if e != nil {
+		return nil, e
+	}
+	req, e := http.NewRequest(http.MethodGet, "http://"+address+path, nil)
 	if e != nil {
 		return nil, e
 	}
